@@ -1,0 +1,18 @@
+<configuration>
+    <input>
+        <net-file value="mapa.net.xml"/>
+        <route-files value="rutas.rou.xml"/>
+        <additional-files value="charging_stations.add.xml"/>
+    </input>
+    <time>
+        <begin value="0"/>
+        <end value="3600"/>
+    </time>
+    <output>
+        <battery-output value="battery_output.xml"/>
+        <battery-output.precision value="4"/>
+    </output>
+    <gui_only>
+        <gui-settings-file value="viewsettings.xml"/>
+    </gui_only>
+</configuration>

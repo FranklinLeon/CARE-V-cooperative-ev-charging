@@ -1,0 +1,8 @@
+<launch>
+    <copy file="mapa.net.xml"/>
+    <copy file="rutas.rou.xml"/>
+    <copy file="vtypes.add.xml"/>
+    <copy file="charging_stations.add.xml"/>
+    <copy file="viewsettings.xml"/>
+    <copy file="mapa.sumocfg" type="config"/>
+</launch>

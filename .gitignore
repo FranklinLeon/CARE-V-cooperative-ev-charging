@@ -1,0 +1,45 @@
+# === Secretos y credenciales (nunca versionar) ===
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+*secret*
+*token*
+
+# === Artefactos de compilación OMNeT++ / Veins ===
+# Los *_m.{h,cc} se regeneran desde EVChargingMsg.msg con opp_msgtool
+*_m.cc
+*_m.h
+*.o
+*.so
+*.exe
+out/
+build/
+dist/
+
+# === Resultados y datos generados de simulación ===
+results/
+results_*/
+tmp_results/
+*.sca
+*.vec
+*.vci
+*.elog
+*.log
+
+# === Python ===
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# === Editores / Sistema operativo ===
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp

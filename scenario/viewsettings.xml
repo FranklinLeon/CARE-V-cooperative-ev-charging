@@ -1,0 +1,37 @@
+<viewsettings>
+    <!-- Vista inicial centrada en el mapa completo -->
+    <viewport zoom="80" x="1500" y="1900" angle="0.00"/>
+
+    <!-- Vehiculos mas grandes y visibles -->
+    <vehicles minSize="8.00" exaggeration="4.00"
+              color="given/type" colorValue=""
+              showBlinker="1"
+              drawMinGap="0"
+              showBTRange="0"
+              quality="auto"/>
+
+    <!-- Fondo de mapa -->
+    <background backgroundColor="gray25"/>
+
+    <!-- Calles -->
+    <edges laneEdgeMode="0"
+           edgeData.hideCheck="0"
+           showLaneDecals="1"
+           showLinkDecals="1"
+           showRails="1"
+           showLinkRules="0"
+           showEdgeNames="0"
+           streetNameSize="50.00"
+           showEdgeValues="0"
+           showLaneChangePreference="0"
+           spreadSuperposed="0"/>
+
+    <!-- Peatones -->
+    <persons minSize="2.00" exaggeration="1.00"/>
+
+    <!-- POIs grandes y visibles -->
+    <pois minSize="8.00" exaggeration="3.00" showName="1" textSize="60"/>
+
+    <!-- Poligonos visibles -->
+    <polys minSize="1.00" exaggeration="1.00" showName="1" textSize="60"/>
+</viewsettings>

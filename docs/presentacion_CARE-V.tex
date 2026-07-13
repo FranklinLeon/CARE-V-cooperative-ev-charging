@@ -1,0 +1,632 @@
+% ======================================================================
+%  CARE-V  -- Protocolo Cooperativo Adaptativo de Asistencia de Recarga
+%  Presentacion Beamer  -- Redes Vehiculares y Heterogeneas
+%  Compilar con:  pdflatex presentacion_CARE-V.tex   (x2 para referencias)
+%
+%  El "speech" de cada diapositiva esta en bloques \note{...}.
+%  Para verlo, descomenta UNA de estas lineas (impresora/segunda pantalla):
+%     \setbeameroption{show notes}
+%     \setbeameroption{show notes on second screen=right}
+% ======================================================================
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usetheme{Madrid}
+\usecolortheme{whale}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands]{babel} % es-noshorthands: evita que < > " choquen con TikZ
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,fit,backgrounds}
+
+% Las figuras PNG del informe viven en el ejemplo de Veins; ajusta si las mueves.
+\graphicspath{{veins/examples/reto_mapa_grande/}{imagenes/}{./}}
+
+% ---- Paleta de color personalizada (look limpio) ----
+\definecolor{cvblue}{RGB}{0,77,128}
+\definecolor{cvgreen}{RGB}{0,135,108}
+\definecolor{cvred}{RGB}{192,57,43}
+\definecolor{cvorange}{RGB}{211,132,0}
+\definecolor{cvgray}{RGB}{90,90,90}
+
+\setbeamercolor{palette primary}{bg=cvblue,fg=white}
+\setbeamercolor{palette secondary}{bg=cvgreen,fg=white}
+\setbeamercolor{palette tertiary}{bg=cvblue,fg=white}
+\setbeamercolor{frametitle}{bg=cvblue,fg=white}
+\setbeamercolor{title}{fg=cvblue}
+\setbeamercolor{structure}{fg=cvblue}
+\setbeamercolor{block title}{bg=cvblue,fg=white}
+\setbeamercolor{block body}{bg=cvblue!6,fg=black}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamerfont{frametitle}{size=\large}
+
+% ---- Comando para resaltar formulas en bloque ----
+\newcommand{\formulabox}[1]{%
+  \begin{block}{}\centering #1 \end{block}}
+
+% ---- Estilos de los diagramas de flujo (Alg. 1 y 2) ----
+\tikzset{
+  cbox/.style={rectangle, rounded corners=3pt, draw, minimum width=2.5cm,
+               minimum height=0.95cm, align=center, inner sep=3pt, font=\scriptsize},
+  cbl/.style={fill=cvblue!12, draw=cvblue!70},
+  cgr/.style={fill=cvgreen!16,draw=cvgreen!70},
+  cte/.style={fill=teal!14,   draw=teal!70},
+  cam/.style={fill=cvorange!18,draw=cvorange!85},
+  crd/.style={fill=cvred!14,  draw=cvred!70},
+  cflow/.style={-{Latex[length=2.2mm]}, thick, draw=cvgray!85},
+}
+
+% ======================================================================
+\title[CARE-V]{CARE-V: Protocolo Cooperativo Adaptativo para Asistencia de Recarga de Vehículos Eléctricos en VANET}
+\subtitle{Enrutamiento predictivo bidireccional con DTN + asignación inteligente de slot}
+\author{Franklin Josué León Guanoquiza}
+\institute{Universidad de Cuenca --- Redes Vehiculares y Heterogéneas}
+\date{\today}
+
+\begin{document}
+
+% ---------------------------------------------------------------- TITULO
+\begin{frame}[plain]
+  \titlepage
+  \note{Buenos días. Presento CARE-V, un protocolo cooperativo para que un vehículo
+  eléctrico con batería baja consiga, usando solo comunicación vehicular, la mejor
+  estación y slot de carga. Combina dos algoritmos: un enrutamiento predictivo con
+  tolerancia al retardo, y una asignación inteligente en el RSU. Todo está implementado
+  y evaluado en Veins/OMNeT++/SUMO, y hoy muestro tanto el diseño como los resultados.}
+\end{frame}
+
+% ---------------------------------------------------------------- AGENDA
+\begin{frame}{Contenido}
+  \footnotesize
+  \begin{columns}[t]
+    \column{0.5\textwidth}
+      \textbf{Problema y diseño}
+      \begin{enumerate}\setlength\itemsep{2pt}
+        \item Problema y motivación
+        \item Idea general y arquitectura (VANET)
+        \item Tabla de vecinos y beaconing
+        \item Estados energéticos
+      \end{enumerate}
+      \textbf{Algoritmo 1 --- Enrutamiento}
+      \begin{enumerate}\setlength\itemsep{2pt}\setcounter{enumi}{4}
+        \item Métricas: LET, progreso, alineación
+        \item Función de decisión $F(j)$
+        \item Camino de vuelta: 4 mecanismos
+      \end{enumerate}
+    \column{0.5\textwidth}
+      \textbf{Algoritmo 2 --- Decisión del RSU}
+      \begin{enumerate}\setlength\itemsep{2pt}\setcounter{enumi}{7}
+        \item ETF (tiempo hasta liberarse)
+        \item Función de costo $C(i,j)$
+        \item Casos: alcance, no-show, cola
+        \item Ciclo físico del slot
+      \end{enumerate}
+      \textbf{Evaluación}
+      \begin{enumerate}\setlength\itemsep{2pt}\setcounter{enumi}{11}
+        \item Metodología
+        \item Resultados: comparativa, latencia, sensibilidad
+        \item Conclusiones
+      \end{enumerate}
+  \end{columns}
+  \note{En la primera parte planteo el problema y el diseño. Luego detallo los dos
+  algoritmos con sus fórmulas y todos sus casos. Cierro con la evaluación experimental
+  --comparativa, latencia y análisis de sensibilidad-- y las conclusiones.}
+\end{frame}
+
+% ================================================================ 1
+\begin{frame}{1. Problema y motivación}
+  \begin{block}{Asistencia energética cooperativa para EV}
+    Un vehículo eléctrico con batería baja debe localizar una estación \textbf{disponible}
+    antes de agotar su autonomía, usando únicamente comunicación vehicular.
+  \end{block}
+  \vspace{0.2em}
+  \textbf{Tres dificultades simultáneas:}
+  \begin{itemize}
+    \item \textbf{Disponibilidad cambiante:} las estaciones se llenan y vacían con la
+    llegada y salida de otros EV.
+    \item \textbf{Sin alcance directo:} el EV suele estar fuera del rango del RSU
+    $\Rightarrow$ reenvío \emph{multi-salto cooperativo}.
+    \item \textbf{Alta movilidad:} cuando llega la respuesta, \textbf{el EV ya se movió};
+    la vuelta es un problema distinto al de la ida.
+  \end{itemize}
+  \begin{alertblock}{Objetivo}
+    Entregar al EV información \textbf{actualizada} de las estaciones de forma
+    \textbf{confiable}, \emph{sin flooding} y con bajo overhead.
+  \end{alertblock}
+  \note{El escenario es un EV con batería baja en una ciudad. Hay tres retos a la vez:
+  la disponibilidad de las estaciones cambia constantemente; el EV casi nunca alcanza
+  directamente al RSU, así que necesita a otros autos como relays; y por la movilidad,
+  cuando la respuesta regresa el EV ya no está donde pidió. El objetivo es resolver esto
+  de forma confiable y sin inundar la red.}
+\end{frame}
+
+% ================================================================ 2
+\begin{frame}{2. Idea general y arquitectura (VANET)}
+  \begin{enumerate}\footnotesize
+    \item El EV detecta \textbf{SoC bajo} y genera un \texttt{HELP\_REQUEST}.
+    \item Se propaga \textbf{salto a salto (unicast dirigido, sin inundación)} hasta el RSU.
+    \item El RSU, con \textbf{visión global}, asigna la mejor estación/slot.
+    \item La \texttt{CHARGING\_RECOMMENDATION} \textbf{regresa por la VANET}.
+    \item El EV confirma con \texttt{ACK}; el RSU consolida la reserva.
+  \end{enumerate}
+  \vspace{0.4em}
+  \begin{center}
+  \begin{tikzpicture}[>=Stealth,node distance=1.5cm,every node/.style={font=\footnotesize}]
+    \node[circle,draw,fill=cvred!20] (ev) {EV};
+    \node[circle,draw,fill=cvgray!15,right=of ev] (r1) {R$_1$};
+    \node[circle,draw,fill=cvgray!15,right=of r1] (r2) {R$_2$};
+    \node[rectangle,draw,fill=cvorange!30,right=of r2,minimum height=0.8cm] (rsu) {RSU};
+    \node[rectangle,draw,fill=cvgreen!25,right=of rsu] (cs) {Estaciones};
+    \draw[->,cvblue,thick] (ev)--(r1); \draw[->,cvblue,thick] (r1)--(r2); \draw[->,cvblue,thick] (r2)--(rsu);
+    \draw[<->,cvgreen!60!black,thick] (rsu)--(cs);
+    \draw[->,cvred,thick,dashed] ([yshift=-0.5cm]rsu.south) to[bend right=25]
+       node[below,font=\tiny]{recomendación (vuelta)} ([yshift=-0.5cm]ev.south);
+    \begin{scope}[on background layer]
+      \node[draw=cvblue,dashed,rounded corners,fit=(ev)(r1)(r2),inner sep=8pt,
+            label={[cvblue,font=\scriptsize]above:VANET (EV + autos relay)}] {};
+    \end{scope}
+  \end{tikzpicture}
+  \end{center}
+  \note{La idea en cinco pasos: el EV pide ayuda; la solicitud sube salto a salto hasta
+  el RSU; el RSU decide con visión global; la recomendación baja por la red; el EV
+  confirma. Los autos EV, R1 y R2 forman la VANET: es la red vehicular por la que viaja
+  todo. El RSU es un ancla que decide, no una estación; las estaciones son la
+  infraestructura física de carga.}
+\end{frame}
+
+% ================================================================ 3
+\begin{frame}{3. Tabla de vecinos (NNT) y beaconing adaptativo}
+  \footnotesize Cada nodo mantiene una \textbf{NNT} con los BSM de sus vecinos: ID,
+  posición, velocidad, rumbo, clase de SoC y \emph{timestamp}. De ahí se derivan el
+  progreso, la vida del enlace y la predicción.
+  \formulabox{$\displaystyle T_{\text{beacon}}=\operatorname{clamp}\!\Big(T_{\min},\,T_{\max},\,\frac{K}{v+\varepsilon}\Big),\quad T_{\min}{=}0.2\,\text{s},\ T_{\max}{=}2\,\text{s},\ K{=}7.5$}
+  {\scriptsize \textbf{donde:} $v$ = rapidez del auto; $K$ = constante de calibración;
+  $\varepsilon$ = término para no dividir por cero; \texttt{clamp} recorta el valor al
+  rango $[T_{\min},T_{\max}]$.}
+  \begin{itemize}\footnotesize
+    \item \textbf{Rápido} $\Rightarrow$ beacon frecuente; \textbf{lento} $\Rightarrow$ beacon espaciado.
+    \item \textbf{Freno de congestión} (estilo DCC): si hay $>25$ vecinos, se duplica $T$.
+    \item \textbf{Excepción crítica:} un EV con SoC$\le$15\,\% fuerza $T_{\min}$ para ser rastreable.
+    \item Las entradas \textbf{expiran} por \emph{timeout} (información fresca).
+  \end{itemize}
+  \note{Cada auto construye una tabla de vecinos con los beacons que recibe: quién es,
+  dónde está, a qué velocidad, hacia dónde y con cuánta batería. La frecuencia del beacon
+  se adapta: un auto veloz late más seguido porque su posición cambia rápido; uno lento,
+  más espaciado. Si el canal se satura, se frena; y si un EV está crítico, late al máximo
+  para que lo rastreen. Las entradas viejas se purgan.}
+\end{frame}
+
+% ================================================================ 4
+\begin{frame}{4. Estados energéticos del EV}
+  \begin{center}\footnotesize
+  \begin{tabular}{lll}
+    \toprule
+    \textbf{Estado} & \textbf{Condición} & \textbf{Acción} \\
+    \midrule
+    NORMAL   & SoC $>$ 40\,\%               & solo BSM, no solicita \\
+    ASSIST   & 15\,\% $<$ SoC $\le$ 40\,\%  & \texttt{HELP\_REQUEST} (prioridad baja) \\
+    CRITICAL & SoC $\le$ 15\,\%             & \texttt{HELP\_REQUEST} (prioridad alta) \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vspace{0.4em}
+  \begin{block}{Umbral preventivo del 40\,\%}
+    Da margen para \textbf{propagar} la solicitud + \textbf{recibir} la respuesta +
+    \textbf{desplazarse} a la estación. Una histéresis impide reemitir hasta recibir
+    respuesta, vencer la persistencia o cruzar el umbral crítico.
+  \end{block}
+  \footnotesize\textbf{El \texttt{HELP\_REQUEST} lleva:} ID, posición, velocidad, rumbo,
+  $t_0$, SoC, prioridad, \texttt{path[]} (breadcrumb), TTL y \texttt{deadline}$=t_0+T_{\text{persist}}$.
+  \note{El EV tiene tres estados. En normal solo emite beacons. En assist, entre 15 y 40
+  por ciento, pide ayuda con prioridad baja. En crítico, por debajo de 15, pide con
+  prioridad alta, más TTL y más persistencia. El umbral del 40 por ciento es preventivo:
+  deja tiempo para pedir, recibir y llegar. La solicitud carga la cinemática de origen,
+  que será clave para predecir la posición del EV en la vuelta.}
+\end{frame}
+
+% ================================================================ 5
+\begin{frame}{5. Algoritmo 1 --- Métricas de soporte}
+  \footnotesize
+  \begin{columns}[c]
+    \column{0.56\textwidth}
+      \textbf{LET} (vida del enlace): ¿cuántos segundos durará la conexión con $j$?
+      \[ \text{LET}=\frac{-(ac+bd)+\sqrt{(a^2+b^2)r^2-(ad-bc)^2}}{a^2+b^2}\in[0,\,30]\text{ s} \]
+      {\scriptsize \textbf{donde:} $r$ = alcance de radio (300 m); $(a,b)=v_i-v_j$
+      (velocidad relativa); $(c,d)=p_i-p_j$ (posición relativa). \textbf{Alto} $\Rightarrow$ enlace estable.}
+      \vspace{0.5em}
+
+      \textbf{Progreso:} $\ \text{prog}(j)=d(i,D)-d(j,D)$
+      {\scriptsize \\ \quad metros que $j$ acerca al destino $D$; si $\le 0$, se descarta.}
+      \vspace{0.4em}
+
+      \textbf{Alineación:} $\ \text{align}(j)=\cos\angle\!\big(v_j,\,D-p_j\big)\in[-1,1]$
+      {\scriptsize \\ \quad $\mathbf{1}$ = $j$ va directo a $D$;\ \ $\mathbf{0}$ = perpendicular;\ \ $\mathbf{<0}$ = se aleja.
+      \\ \quad Se usa solo la parte positiva $\max(0,\text{align})$.}
+    \column{0.44\textwidth}
+      \centering
+      \resizebox{\linewidth}{!}{%
+      \begin{tikzpicture}[font=\scriptsize]
+        \draw[dashed, black!45] (0,0) circle (2.2cm);
+        \node[black!65] at (0,2.5) {alcance $r=300$\,m};
+        \node[circle, fill=cvblue!30, draw=cvblue!70, minimum size=6mm, inner sep=0] (yo) at (0,0) {};
+        \node[below=1pt of yo] {yo};
+        \node[circle, fill=teal!35, draw=teal!70, minimum size=4mm, inner sep=0] (j) at (1.2,0) {};
+        \node[above=1pt of j] {$j$};
+        \draw[-{Latex[length=2mm]}, cvred, very thick] (1.55,0) -- (3.2,0);
+        \node[cvred] at (2.4,0.42) {se aleja ($v$ rel.)};
+        \filldraw[cvred] (2.2,0) circle (1.6pt);
+        \draw[dashed, cvred!70] (2.2,-1) -- (2.2,1);
+        \node[align=center, text=cvred] at (2.2,-1.5) {cruza el borde\\($\to$ enlace muere)};
+      \end{tikzpicture}}
+  \end{columns}
+  \note{El Algoritmo 1 se apoya en tres métricas. El LET estima cuántos segundos vivirá
+  el enlace: congelas al vecino y te mueves con la velocidad relativa; el enlace muere
+  cuando la distancia alcanza el rango, y da esta ecuación, acotada a 30 segundos. El
+  progreso mide los metros que el vecino nos acerca al destino. La alineación es un coseno
+  entre menos uno y uno: uno si va directo al destino, cero perpendicular, negativo si se
+  aleja. El dibujo muestra justo el LET.}
+\end{frame}
+
+% ================================================================ 6
+\begin{frame}{6. Algoritmo 1 --- Función de decisión $F(j)$}
+  Cada nodo elige \textbf{un único} siguiente salto: $\arg\max_j F(j)$.
+  \formulabox{$\displaystyle F(j)=0.45\,\widehat{\text{prog}}(j)+0.30\,\widehat{\text{LET}}(j)+0.20\,\text{align}^{+}(j)-0.05\,\text{penal}_{\text{SoC}}(j)$}
+  {\scriptsize \textbf{donde} (cada término $\in[0,1]$): $\widehat{\text{prog}}$ = progreso normalizado ($\text{prog}/r$);
+  $\widehat{\text{LET}}=\text{LET}/30$; $\text{align}^{+}=\max(0,\text{align})$;
+  $\text{penal}_{\text{SoC}}\in\{0,\,0.5,\,1\}$ (0 relay normal, 0.5 assist, 1 crítico).}
+  \begin{center}
+  \resizebox{0.98\textwidth}{!}{%
+  \begin{tikzpicture}
+    \node[cbox,cbl] (a) at (0,0)   {SoC $\le 40\%$\\{\tiny pide ayuda}};
+    \node[cbox,cbl] (b) at (3.2,0) {evalúa vecinos\\{\tiny calcula $F(j)$}};
+    \node[cbox,cbl] (c) at (6.4,0) {elige $F$ máx\\{\tiny mejor vecino}};
+    \node[cbox,cgr] (d) at (9.6,0) {envía el salto\\{\tiny unicast}};
+    \node[cbox,cam] (e) at (12.8,0){o Custodia DTN\\{\tiny si $F\!\le\!0$}};
+    \draw[cflow](a)--(b);\draw[cflow](b)--(c);\draw[cflow](c)--(d);
+    \draw[cflow,dashed](c) to[bend right=18] (e);
+  \end{tikzpicture}}
+  \end{center}
+  \footnotesize\textbf{Ejemplo real (EV 16):} gana el vecino 28 sobre el 58 pese a menos
+  progreso, porque el 28 está \emph{mejor alineado} hacia el RSU
+  ($F=0.45{\cdot}0.88+0.20{\cdot}0.70-0.05{\cdot}0.5=0.513$).
+  \note{La decisión de salto combina las tres métricas más una penalización, con pesos
+  0.45, 0.30, 0.20 y 0.05. Cada término va normalizado entre cero y uno. Se elige el
+  vecino de mayor F, solo entre los que acercan al destino. Si ninguno sirve, custodia DTN.
+  El ejemplo: el EV 16 prefiere al 28 aunque el 58 tenga más progreso, porque el 28 va
+  mejor alineado hacia el RSU. Así se ve que la fórmula no es solo distancia.}
+\end{frame}
+
+% ================================================================ 7
+\begin{frame}{7. Algoritmo 1 --- Camino de vuelta: 4 mecanismos}
+  \textbf{El EV ya se movió.} La respuesta prueba \textbf{en cascada} y usa el primero que funciona:
+  \begin{enumerate}\footnotesize
+    \item \textbf{Entrega directa:} el EV destino está en la NNT $\Rightarrow$ se le entrega.
+    \item \textbf{Ruta inversa:} se consume el \texttt{path[]} como pila (relays de la ida
+    que siguen cerca).
+    \item \textbf{Predicción:} si la ruta se rompe, salto greedy hacia
+    $\hat{p}_{\text{EV}}=p_0+v_0\,(t-t_0)\,\hat{u}(\text{rumbo}_0)$.
+    \item \textbf{Custodia DTN:} sin salto útil, se guarda y reintenta al aparecer un vecino
+    (hasta el \texttt{deadline}).
+  \end{enumerate}
+  {\scriptsize \textbf{donde:} $p_0,v_0,\text{rumbo}_0,t_0$ = posición, velocidad, rumbo y
+  tiempo de \emph{origen} (viajan en el mensaje); $\hat{u}(\cdot)$ = vector unitario del rumbo.}
+  \begin{block}{Traza real de la cascada (EV 58 lleva la respuesta al EV 16)}
+    \scriptsize\ttfamily
+    mecanismo=PREDICCION: EV 16 deberia estar en (2232.7,1169.7)\\
+    0 candidatos utiles -> CUSTODIA DTN\ \ hasta t=17.68\\
+    mecanismo=ENTREGA-DIRECTA -> EV 16\ \ (al reaparecer en rango)
+  \end{block}
+  \note{La vuelta es el problema difícil porque el EV se movió. Cuatro mecanismos en orden:
+  entrega directa si el destino es vecino; ruta inversa reusando las migas de pan del
+  camino de ida; predicción de dónde debería estar con su cinemática de origen; y si todo
+  falla, custodia DTN. La traza real muestra la cascada: el relay 58 predijo, no halló a
+  nadie, custodió, y al reaparecer el EV 16 se lo entregó directo. Eso es el DTN rescatando
+  la entrega.}
+\end{frame}
+
+% ================================================================ 8
+\begin{frame}{8. Algoritmo 2 --- ETF (tiempo hasta liberarse un slot)}
+  \footnotesize Antes de decidir, el RSU estima el \textbf{ETF}: cuántos segundos faltan
+  para que un slot quede libre. Depende del estado del slot:
+  \begin{center}\footnotesize
+  \begin{tabular}{ll}
+    \toprule
+    \textbf{Estado del slot} & \textbf{ETF} \\
+    \midrule
+    FREE (libre)          & $0$ \\
+    OCCUPIED (cargando)   & tiempo de carga restante (fórmula abajo) \\
+    RESERVED (reservado)  & tiempo de llegada del reservante $+$ su carga completa \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \formulabox{$\displaystyle \text{ETF}_{\text{OCCUPIED}}=\frac{(\text{SoC}_{\text{obj}}-\text{SoC})\cdot \text{cap}}{\text{potencia}}\times 3600$}
+  {\scriptsize \textbf{donde:} $\text{SoC}_{\text{obj}}$ = SoC objetivo de carga ($0.85$);
+  $\text{SoC}$ = carga actual del ocupante; $\text{cap}$ = capacidad de la batería (35 kWh);
+  $\text{potencia}$ = potencia del cargador (22 kW); $\times 3600$ = horas $\to$ segundos.}
+  \vspace{0.2em}
+  \footnotesize La \textbf{espera de una estación} es el \textbf{mínimo} ETF entre sus slots
+  (0 si alguno está libre) $\Rightarrow$ reparte por disponibilidad \emph{real}, no por ``lleno/vacío''.
+  \note{El algoritmo 2 empieza estimando el ETF: cuánto falta para que un puesto se libere.
+  Si está libre, cero. Si está cargando, es la energía que le falta al ocupante dividida por
+  la potencia del cargador, por 3600 para pasar a segundos. Si está reservado, el tiempo que
+  tarda en llegar el reservante más su carga completa. La espera de una estación es el mínimo
+  entre sus tres slots. Con esto el RSU reparte según disponibilidad real, no por un simple
+  lleno o vacío.}
+\end{frame}
+
+% ================================================================ 9
+\begin{frame}{9. Algoritmo 2 --- Función de costo $C(i,j)$}
+  El RSU evalúa \textbf{todas} las estaciones alcanzables con slot y \textbf{minimiza}:
+  \formulabox{$\displaystyle C(i,j)=0.40\,\bar{d}+0.30\,\overline{\text{ETF}}+0.20\,\text{SoC}_i+0.10\,\text{balance}(s_j)$}
+  {\scriptsize \textbf{donde} (cada término $\in[0,1]$): $\bar{d}$ = distancia EV$\to$estación
+  normalizada ($d/5000$ m); $\overline{\text{ETF}}$ = espera normalizada ($\text{ETF}/2700$ s);
+  $\text{SoC}_i$ = carga del EV (menor $\Rightarrow$ más urgente); $\text{balance}=\text{ocupados}/\text{slots}$.}
+  \begin{itemize}\footnotesize
+    \item $0.20\,\text{SoC}_i$: menor SoC $\Rightarrow$ menor costo $\Rightarrow$ \textbf{mayor prioridad} (automática).
+    \item $0.10\,\text{balance}$: penaliza saturar una sola estación (reparte carga).
+    \item Se asigna $\arg\min_j C(i,j)$. Los pesos suman $1$.
+  \end{itemize}
+  \footnotesize\textbf{Ejemplo real (EV 28):}
+  $C_{\text{CS2}}=0.40{\cdot}\tfrac{937.6}{5000}+0.20{\cdot}0.221=0.119 < C_{\text{CS1}}=0.130 \Rightarrow$ gana CS2 (más cerca).
+  \note{Con el ETF ya calculado, el RSU arma el costo C, que minimiza cuatro términos:
+  distancia, espera, urgencia y balance, todos normalizados entre cero y uno, con pesos que
+  suman uno. Lo clave: usa el SoC directo, así el EV más urgente tiene menor costo y gana
+  prioridad de forma automática, sin condicionales. El balance evita saturar una estación.
+  En el ejemplo, CS2 gana a CS1 porque está más cerca del EV 28.}
+\end{frame}
+
+% ================================================================ 10
+\begin{frame}{10. Algoritmo 2 --- Casos del control de admisión}
+  \begin{center}
+  \resizebox{0.96\textwidth}{!}{%
+  \begin{tikzpicture}
+    \node[cbox,cbl] (c) at (0,0) {calcula $C(i,j)$\\{\tiny elige mínimo}};
+    \node[cbox,cgr] (o1) at (4.3,1.4)  {A · hay slot\\{\tiny RESERVA + CSReply}};
+    \node[cbox,cam] (o2) at (4.3,0)    {B · sin slot, crítico\\{\tiny a la COLA}};
+    \node[cbox,crd] (o3) at (4.3,-1.4) {C · sin slot, normal\\{\tiny REJECT + sugerencia}};
+    \draw[cflow](c)--(o1);\draw[cflow](c)--(o2);\draw[cflow](c)--(o3);
+    \node[cbox,cbl] (r1) at (8.7,1.4)  {Alg.1 VUELTA\\{\tiny EV confirma y carga}};
+    \node[cbox,cgr] (r2) at (8.7,0)    {al liberarse slot\\{\tiny se le sirve}};
+    \node[cbox,cbl] (r3) at (8.7,-1.4) {EV: backoff\\{\tiny y reintenta}};
+    \draw[cflow](o1)--(r1);\draw[cflow](o2)--(r2);\draw[cflow](o3)--(r3);
+  \end{tikzpicture}}
+  \end{center}
+  \begin{itemize}\footnotesize
+    \item \textbf{Restricción de alcance:} se descartan estaciones inalcanzables con el SoC actual.
+    \item \textbf{Reserva con expiración:} si el EV no llega antes de ETA$+$margen $\Rightarrow$
+    \textbf{no-show}, el slot se libera solo.
+    \item \textbf{Cola de críticos:} a un EV crítico \emph{nunca} se le rechaza; se encola y se sirve al liberarse un slot.
+  \end{itemize}
+  \note{Tras el costo hay tres desenlaces. A: hay slot, se reserva y la recomendación baja
+  por el algoritmo de vuelta; el EV confirma y va a cargar. B: no hay slot pero el EV es
+  crítico; no se rechaza, se encola y se le sirve en cuanto se libere un puesto. C: no hay
+  slot y el EV es normal; se rechaza con sugerencia y espera, y el EV reintenta con backoff.
+  Tres mecanismos de admisión los sostienen: alcance, reserva con expiración contra
+  no-shows, y la cola de críticos.}
+\end{frame}
+
+% ================================================================ 11
+\begin{frame}{11. Ciclo físico del slot}
+  \footnotesize Un \textbf{slot} es un puesto físico de carga. Tras reservarlo, pasa por
+  tres estados según lo que hace el EV en el mundo real:
+  \vspace{0.3em}
+  \begin{center}
+  \resizebox{0.9\textwidth}{!}{%
+  \begin{tikzpicture}[>=Stealth,node distance=3.4cm,
+       st/.style={font=\footnotesize\bfseries,rounded corners,draw,align=center,
+                  minimum height=1cm,minimum width=2.6cm}]
+    \node[st,fill=cvgreen!25]  (free) {FREE};
+    \node[st,fill=cvorange!25,right=of free] (res) {RESERVED};
+    \node[st,fill=cvred!25,right=of res]     (occ) {OCCUPIED};
+    \draw[->,thick] (free)-- node[above,font=\tiny]{RSU recomienda} (res);
+    \draw[->,thick] (res)--  node[above,font=\tiny]{EV llega (ARRIVAL)} (occ);
+    \draw[->,thick,cvgreen!55!black] (occ) to[bend left=25]
+         node[below,font=\tiny,pos=0.5]{carga completa} (free);
+    \draw[->,thick,cvred] (res) to[bend left=45]
+         node[below,font=\tiny,pos=0.28]{no-show} (free);
+  \end{tikzpicture}}
+  \end{center}
+  \vspace{0.2em}
+  \begin{itemize}\footnotesize
+    \item \textbf{FREE $\to$ RESERVED:} el RSU asigna el slot al recomendarlo (caso A).
+    \item \textbf{RESERVED $\to$ OCCUPIED:} el EV llega y avisa (\texttt{ARRIVAL}); empieza a cargar.
+    \item \textbf{Vuelve a FREE:} por carga completa o por \textbf{no-show}; al liberarse, \textbf{se sirve la cola de críticos}.
+  \end{itemize}
+  \note{Sigo a un slot en el mundo físico. Un slot es un puesto de carga. Empieza libre,
+  FREE. Cuando el RSU se lo asigna a un EV, pasa a RESERVED. Cuando el EV llega de verdad y
+  avisa con un ARRIVAL, pasa a OCCUPIED y carga. Vuelve a libre de dos formas: porque
+  terminó de cargar, o porque el EV nunca llegó, el no-show. Y cada vez que se libera, se
+  atiende al siguiente crítico en cola.}
+\end{frame}
+
+% ================================================================ 12
+\begin{frame}{12. Implementación y metodología}
+  \begin{columns}[t]
+    \column{0.5\textwidth}
+      \textbf{Escenario}
+      \begin{itemize}\footnotesize
+        \item Mapa urbano tipo Cuenca ($\sim$3$\times$3.7 km).
+        \item 199 vehículos (60 EV), 1 RSU en (2000,2000).
+        \item 2 estaciones $\times$ 3 slots a 22 kW; rango 2600 m.
+        \item Veins 5.x / OMNeT++ 6.3 / SUMO.
+      \end{itemize}
+    \column{0.5\textwidth}
+      \textbf{Decisiones clave}
+      \begin{itemize}\footnotesize
+        \item Unicast \textbf{confiable}: ACK de MAC 802.11p por salto (sin ACK se pierde $\sim$5/6 de tramas).
+        \item \textbf{Reproducibilidad:} simulación determinista; el modo \emph{headless}
+        reproduce \textbf{byte a byte} el registro de la GUI.
+      \end{itemize}
+  \end{columns}
+  \vspace{0.3em}
+  \begin{block}{Estrategias comparadas}
+    \footnotesize \textbf{Flooding} y \textbf{Unicast simple} (baselines), \textbf{CARE-V}
+    completo y \textbf{CARE-V sin DTN} (ablación que aísla el aporte de la custodia).
+  \end{block}
+  \note{La implementación es en C++ sobre Veins. El escenario: una ciudad tipo Cuenca, 199
+  vehículos de los cuales 60 son eléctricos, un RSU y dos estaciones de tres slots. Dos
+  decisiones importantes: usamos unicast confiable con ACK de MAC, porque sin él se perdía
+  cinco sextos de las tramas en zonas densas; y todo es determinista, verificamos que la
+  ejecución sin interfaz reproduce byte a byte la de la interfaz gráfica. Comparamos contra
+  flooding, unicast, y una ablación sin DTN.}
+\end{frame}
+
+% ================================================================ 13
+\begin{frame}{13. Resultados --- Comparativa (400 s, misma semilla)}
+  \begin{center}\footnotesize
+  \begin{tabular}{lrrrr}
+    \toprule
+    \textbf{Métrica} & \textbf{Flooding} & \textbf{Unicast} & \textbf{sin DTN} & \textbf{CARE-V} \\
+    \midrule
+    Solicitudes en RSU        & 38  & 96  & 36  & 42 \\
+    \textbf{PDR ida (\%)}     & 73.1& 76.8& 48.0& \textbf{97.7} \\
+    PDR vuelta (\%)           & 66.7& 100 & 100 & \textbf{100} \\
+    Slots asignados / ACK e2e & 6   & 6   & 7   & \textbf{7} \\
+    Custodias DTN (ent./tot.) & --- & --- & --- & \textbf{56/56} \\
+    ARRIVALs (OCCUPIED)       & 0   & 0   & 5   & \textbf{5} \\
+    No-shows                  & 3   & 4   & 1   & \textbf{1} \\
+    Overhead beacons (pkt/s)  & 0   & 0   & 100.7 & 101.1 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \begin{itemize}\footnotesize
+    \item \textbf{PDR ida 97.7\%}: $+21$ pts sobre unicast, $+25$ sobre flooding.
+    \item \textbf{Ablación:} sin DTN cae a 48.0\,\% $\Rightarrow$ el DTN aporta \textbf{$+50$ puntos}.
+    \item Solo CARE-V cierra el \textbf{ciclo físico} (5 ARRIVAL, 1 no-show real).
+  \end{itemize}
+  \note{Este es el resultado central. CARE-V logra un PDR de ida del 97.7 por ciento,
+  frente al 76.8 del unicast y el 73.1 del flooding. La vuelta llega al 100 por ciento. Lo
+  más contundente es la ablación: si quito la custodia DTN, el PDR se desploma al 48 por
+  ciento, lo que aísla en cincuenta puntos el aporte del DTN. Además, solo CARE-V cierra el
+  ciclo físico completo: cinco llegadas efectivas y un único no-show real.}
+\end{frame}
+
+% ================================================================ 14
+\begin{frame}{14. Resultados --- Comparativa (gráfica)}
+  \begin{center}
+    \includegraphics[height=0.72\textheight]{comparativa_carev.png}
+  \end{center}
+  \footnotesize CARE-V (barras destacadas): PDR de vuelta, PDR de ida, \emph{overhead} de
+  aplicación y ciclos completos confirmados con ACK extremo a extremo.
+  \note{La misma comparativa en gráfica. Se ve la brecha en tasa de entrega a favor de
+  CARE-V, tanto en la ida como en la vuelta, y que el overhead de aplicación se mantiene
+  bajo. La barra de ciclos confirmados extremo a extremo es donde los baselines se quedan
+  en cero y CARE-V destaca.}
+\end{frame}
+
+% ================================================================ 15
+\begin{frame}{15. Resultados --- Latencia vs.\ densidad}
+  \begin{columns}[c]
+    \column{0.44\textwidth}
+      \footnotesize
+      \begin{tabular}{lcc}
+        \toprule
+        \textbf{Momento} & \textbf{Vecinos} & \textbf{Latencia} \\
+        \midrule
+        Disperso ($t\!\approx\!6$--12 s) & 2--5   & 3200--5200 ms \\
+        Denso ($t\!\approx\!260$--390 s) & 60--93 & 0.6--2.5 ms \\
+        \bottomrule
+      \end{tabular}
+      \vspace{0.6em}
+      \begin{itemize}
+        \item Mejora de $\sim$\textbf{3000$\times$}, correlacionada 1:1 con la densidad.
+        \item El DTN \textbf{solo} paga latencia cuando la red está dispersa; desaparece con
+        buena conectividad.
+      \end{itemize}
+    \column{0.56\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{latencia_vs_tiempo.png}
+  \end{columns}
+  \note{La latencia de la asistencia depende de cuántos vecinos tiene el solicitante. Al
+  arranque, con la red dispersa y dos a cinco vecinos, la latencia es de varios segundos
+  porque el mensaje espera en custodia. En el mapa denso, con decenas de vecinos, cae a
+  menos de milisegundos por entrega directa. Es una mejora de unas tres mil veces,
+  correlacionada uno a uno con la densidad: el DTN solo cuesta latencia cuando hace falta.}
+\end{frame}
+
+% ================================================================ 16
+\begin{frame}{16. Resultados --- Sensibilidad de pesos de $F(j)$}
+  \footnotesize 11 variantes $\times$ 5 semillas $\times$ 400 s (media $\pm$ desv.):
+  \begin{center}\scriptsize
+  \begin{tabular}{lccc}
+    \toprule
+    \textbf{Variante} & $w_1/w_2/w_3/w_4$ & \textbf{PDR ida (\%)} & \textbf{Lat.\ (ms)} \\
+    \midrule
+    \textbf{base}     & 0.45/0.30/0.20/0.05 & \textbf{95.3$\pm$2.3} & 2884 \\
+    penal\_hi         & 0.45/0.30/0.20/0.15 & 95.3$\pm$1.7 & 2890 \\
+    let\_hi           & 0.45/0.45/0.20/0.05 & 95.2$\pm$4.6 & 3463 \\
+    equal             & 0.33/0.33/0.34/0.05 & 95.2$\pm$2.5 & 2781 \\
+    prog\_hi          & 0.60/0.30/0.20/0.05 & 94.9$\pm$1.9 & 2977 \\
+    align\_lo         & 0.45/0.30/0.10/0.05 & 94.4$\pm$3.5 & 2895 \\
+    let\_lo           & 0.45/0.15/0.20/0.05 & 93.8$\pm$2.6 & 3136 \\
+    prog\_lo          & 0.30/0.30/0.20/0.05 & 93.7$\pm$1.4 & 3044 \\
+    align\_hi         & 0.45/0.30/0.35/0.05 & 93.2$\pm$3.9 & 2217 \\
+    penal\_lo         & 0.45/0.30/0.20/0.00 & 92.8$\pm$3.8 & 2985 \\
+    prog\_only        & 1.00/0.00/0.00/0.00 & 92.5$\pm$1.9 & 2764 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \footnotesize \textbf{Robustez:} todo el PDR cae en $[92.5,95.3]\%$; el punto de diseño
+  está en el óptimo y cada término aporta (greedy puro $-2.8$ pts; sin penal $-2.5$ pts).
+  \note{Para defender la elección de pesos hicimos un análisis de sensibilidad: once
+  variantes, cinco semillas cada una. Dos mensajes. Primero, robustez: todo el PDR se
+  mantiene entre 92.5 y 95.3 por ciento, así que el protocolo no es frágil a los pesos.
+  Segundo, el punto de diseño está en el óptimo observado, y cada término aporta: el greedy
+  puro pierde casi tres puntos, y quitar la penalización pierde dos y medio. La elección de
+  diseño queda defendida con datos.}
+\end{frame}
+
+% ================================================================ 17
+\begin{frame}{17. Resultados --- Sensibilidad (gráfica)}
+  \begin{center}
+    \includegraphics[height=0.72\textheight]{sensibilidad_pesos.png}
+  \end{center}
+  \footnotesize PDR de ida y latencia por variante, con barras de error sobre 5 semillas;
+  el punto de diseño (\texttt{base}) se destaca.
+  \note{La misma sensibilidad en gráfica, con las barras de error de las cinco semillas. Se
+  ve que los intervalos se solapan, lo que confirma la robustez, y que el punto de diseño,
+  destacado, está entre los mejores. Es la evidencia visual de que los pesos elegidos son
+  una buena decisión, no un ajuste arbitrario.}
+\end{frame}
+
+% ================================================================ 18
+\begin{frame}{18. Conclusiones}
+  \begin{enumerate}
+    \item \textbf{CARE-V} combina beaconing adaptativo, enrutamiento predictivo bidireccional
+    y DTN con persistencia acotada, más una asignación de slot consciente de la disponibilidad real.
+    \item Mejora sustancial de la confiabilidad: \textbf{PDR ida 97.7\%} vs 76.8\% (unicast) y
+    73.1\% (flooding); \textbf{vuelta 100\%}.
+    \item El valor está en la \textbf{vuelta}: la ablación aísla \textbf{$+50$ pts} de PDR
+    aportados por el DTN.
+    \item El análisis de sensibilidad convierte una elección de diseño en una decisión
+    \textbf{defendida empíricamente}.
+  \end{enumerate}
+  \vspace{0.2em}
+  \begin{block}{Trabajo futuro}
+    \footnotesize Métricas de equidad (EV que se agotan) y de balance de ocupación;
+    intervalos de confianza con más semillas; escenario multi-RSU.
+  \end{block}
+  \note{En resumen: CARE-V articula beaconing adaptativo, enrutamiento predictivo en ambos
+  sentidos y DTN, con una asignación inteligente en el RSU. Mejora claramente la confiabilidad,
+  con un PDR de ida del 97.7 por ciento y una vuelta del 100. Su valor está sobre todo en el
+  camino de vuelta, donde el DTN aporta cincuenta puntos. Y el análisis de sensibilidad
+  respalda con datos la elección de pesos. Como trabajo futuro: equidad, balance, más semillas
+  y multi-RSU. Gracias.}
+\end{frame}
+
+% ---------------------------------------------------------------- CIERRE
+\begin{frame}[plain]
+  \centering
+  \vfill
+  {\Huge\color{cvblue}\textbf{¿Preguntas?}}\\[1em]
+  {\large CARE-V --- Asistencia Cooperativa de Recarga para EV}\\[0.5em]
+  {\color{cvgray} Franklin Josué León Guanoquiza --- Universidad de Cuenca}
+  \vfill
+  \note{Con esto termino. Quedo atento a sus preguntas.}
+\end{frame}
+
+\end{document}

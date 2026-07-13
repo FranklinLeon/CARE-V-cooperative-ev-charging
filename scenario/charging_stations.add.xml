@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<additional xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/additional_file.xsd">
+
+    <!--
+        Parte 4 — 2 estaciones de carga (CS1, CS2), cada una con 3 SLOTS (A, B, C).
+        Cada <chargingStation> de SUMO representa un slot fisico independiente.
+        El gestor RSU (slot_manager.py) lleva el estado FREE/RESERVED/OCCUPIED
+        de cada uno y asigna el slot optimo con la funcion de costo C(i,j).
+
+        Potencia 22 kW por slot (Listing 1.4 de la guia). efficiency=0.95.
+    -->
+
+    <!-- =====================  ESTACION CS1 (zona SUR, ~1124,1589)  ===================== -->
+    <!-- Lane 345839560#0_0  |  longitud ~116.7 m  -> 3 slots de 20 m bien separados -->
+    <parkingArea id="PA_CS1"
+                 lane="345839560#0_0"
+                 startPos="15" endPos="105"
+                 roadsideCapacity="6"
+                 name="Parking Estacion CS1 (Sur)"/>
+
+    <chargingStation id="CS1_SlotA" lane="345839560#0_0"
+                     startPos="20" endPos="40"
+                     power="22000" efficiency="0.95"
+                     chargeDelay="0" chargeInTransit="0" name="CS1-Slot-A"/>
+    <chargingStation id="CS1_SlotB" lane="345839560#0_0"
+                     startPos="50" endPos="70"
+                     power="22000" efficiency="0.95"
+                     chargeDelay="0" chargeInTransit="0" name="CS1-Slot-B"/>
+    <chargingStation id="CS1_SlotC" lane="345839560#0_0"
+                     startPos="80" endPos="100"
+                     power="22000" efficiency="0.95"
+                     chargeDelay="0" chargeInTransit="0" name="CS1-Slot-C"/>
+
+    <!-- =====================  ESTACION CS2 (zona NORTE, ~2490,3064)  ===================== -->
+    <!-- Lane -38626612#0_0  |  longitud ~374.9 m  -> 3 slots de 20 m bien separados -->
+    <parkingArea id="PA_CS2"
+                 lane="-38626612#0_0"
+                 startPos="45" endPos="175"
+                 roadsideCapacity="6"
+                 name="Parking Estacion CS2 (Norte)"/>
+
+    <chargingStation id="CS2_SlotA" lane="-38626612#0_0"
+                     startPos="50" endPos="70"
+                     power="22000" efficiency="0.95"
+                     chargeDelay="0" chargeInTransit="0" name="CS2-Slot-A"/>
+    <chargingStation id="CS2_SlotB" lane="-38626612#0_0"
+                     startPos="100" endPos="120"
+                     power="22000" efficiency="0.95"
+                     chargeDelay="0" chargeInTransit="0" name="CS2-Slot-B"/>
+    <chargingStation id="CS2_SlotC" lane="-38626612#0_0"
+                     startPos="150" endPos="170"
+                     power="22000" efficiency="0.95"
+                     chargeDelay="0" chargeInTransit="0" name="CS2-Slot-C"/>
+
+</additional>

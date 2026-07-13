@@ -1,0 +1,48 @@
+CARE-V — Cooperative Adaptive Recharge for Electric Vehicles
+Copyright (C) 2026 Franklin León Guanoquiza
+
+Este repositorio combina dos tipos de contenido con licencias distintas.
+This repository combines two kinds of content under two different licenses.
+
+================================================================================
+A) CÓDIGO FUENTE  —  GNU General Public License, versión 2 (GPLv2)
+================================================================================
+Aplica a: src/, scenario/ y scripts/ (código C++, NED, mensajes, Python y shell).
+
+Este código es una obra derivada del framework Veins (https://veins.car2x.org),
+distribuido bajo la GNU General Public License v2. Por lo tanto, y de acuerdo con
+los términos de esa licencia, el código fuente de este proyecto se distribuye
+también bajo la GPLv2:
+
+    This program is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 2 of the License, or
+    (at your option) any later version.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    GNU General Public License for more details.
+
+El texto completo de la GPLv2 está disponible en:
+    https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
+
+Atribución: Veins © Christoph Sommer et al., OMNeT++ © OpenSim Ltd.,
+SUMO © Eclipse Foundation / DLR. Este proyecto añade los módulos de aplicación
+CARE-V (EVChargingApp, RSUChargingManager, BeaconList y EVChargingMsg) sobre
+dichas plataformas.
+
+================================================================================
+B) DOCUMENTACIÓN Y MATERIAL DE INVESTIGACIÓN  —  Todos los derechos reservados
+================================================================================
+Aplica a: docs/ (informe, propuesta, resultados, guía y figuras) y este README.
+
+Copyright (C) 2026 Franklin León Guanoquiza. Todos los derechos reservados.
+All Rights Reserved.
+
+Se concede permiso únicamente para VER y LEER estos documentos con fines de
+evaluación académica y profesional. Queda expresamente prohibido, sin permiso
+previo por escrito del autor: copiar, reproducir, redistribuir, traducir,
+modificar o crear obras derivadas de este material, en todo o en parte.
+
+Contacto para permisos: leonfranklin13@gmail.com
